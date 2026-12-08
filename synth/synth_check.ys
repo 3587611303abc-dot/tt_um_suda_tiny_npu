@@ -1,0 +1,16 @@
+read_verilog src/pe_mac.v
+read_verilog src/systolic_array_2x2.v
+read_verilog src/post_proc.v
+read_verilog src/spi_slave.v
+read_verilog src/npu_top.v
+read_verilog src/project.v
+hierarchy -check -top tt_um_suda_tiny_npu
+proc
+opt
+check -assert
+synth -top tt_um_suda_tiny_npu
+abc -g cmos2
+opt_clean -purge
+check -assert
+stat
+write_verilog -noattr synth/tt_um_suda_tiny_npu_synth.v

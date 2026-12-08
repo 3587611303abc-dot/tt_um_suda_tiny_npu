@@ -1,0 +1,58 @@
+# Tiny Tapeout project information
+project:
+  title:        "TinyNPU-2x2: 2x2 INT8 Systolic Array Edge AI Accelerator"
+  author:       "Soochow University IC Engineering Project"
+  discord:      ""
+  description:  "2x2 output-stationary INT8 systolic array MAC accelerator with SPI Mode 0 slave, channel bias, rounding shift quantization, ReLU, and tiled GEMM"
+  language:     "Verilog"
+  clock_hz:     50000000
+
+  # How many tiles your design occupies? A single tile is about 167x108 uM.
+  tiles: "2x2"
+
+  # Your top module name must start with "tt_um_".
+  top_module:  "tt_um_suda_tiny_npu"
+
+  # List your project's source files here.
+  source_files:
+    - "project.v"
+    - "npu_top.v"
+    - "spi_slave.v"
+    - "systolic_array_2x2.v"
+    - "pe_mac.v"
+    - "post_proc.v"
+
+# The pinout of your project. Leave unused pins blank. DO NOT delete or add any pins.
+pinout:
+  # Inputs
+  ui[0]: "SPI_SCLK"
+  ui[1]: "SPI_MOSI"
+  ui[2]: "SPI_CS_N"
+  ui[3]: "START_EXT"
+  ui[4]: "RELU_EN_PIN"
+  ui[5]: "OUT_SEL[0]"
+  ui[6]: "OUT_SEL[1]"
+  ui[7]: "DEBUG_MODE"
+
+  # Outputs
+  uo[0]: "DATA_OUT[0]"
+  uo[1]: "DATA_OUT[1]"
+  uo[2]: "DATA_OUT[2]"
+  uo[3]: "DATA_OUT[3]"
+  uo[4]: "DATA_OUT[4]"
+  uo[5]: "DATA_OUT[5]"
+  uo[6]: "DATA_OUT[6]"
+  uo[7]: "DATA_OUT[7]"
+
+  # Bidirectional pins
+  uio[0]: "SPI_MISO"
+  uio[1]: "BUSY"
+  uio[2]: "DONE"
+  uio[3]: "SAT_FLAG"
+  uio[4]: "IRQ_N"
+  uio[5]: ""
+  uio[6]: ""
+  uio[7]: ""
+
+# Do not change!
+yaml_version: 6
