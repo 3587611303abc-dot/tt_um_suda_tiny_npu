@@ -1,6 +1,8 @@
 read_verilog src/pe_mac.v
 read_verilog src/systolic_array_2x2.v
 read_verilog src/post_proc.v
+read_verilog src/pool_argmax_unit.v
+read_verilog src/crc8_unit.v
 read_verilog src/spi_slave.v
 read_verilog src/npu_top.v
 read_verilog src/project.v

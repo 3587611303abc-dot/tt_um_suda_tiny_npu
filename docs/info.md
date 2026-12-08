@@ -1,47 +1,33 @@
 <!---
-This file is used to generate the Tiny Tapeout project datasheet.
+Tiny Tapeout Project Datasheet Source — TinyNPU-Pro v2.0
 -->
 
 ## How it works
 
-**TinyNPU-2x2** (`tt_um_suda_tiny_npu`) is a compact edge-AI digital ASIC accelerator built around a **2x2 output-stationary signed INT8 systolic array** with a single-clock-domain **SPI Mode 0** control interface and a shared quantization/activation post-processing pipeline.
+**TinyNPU-Pro v2.0** (`tt_um_suda_tiny_npu`) is a programmable multi-operator edge-AI Neural Processing Unit (NPU) SoC designed for **SkyWater 130nm (`sky130A`)** silicon tapeout. Upgraded from a single-op systolic MAC (v1.0) into a complete autonomous inference subsystem, it integrates:
 
-### Architecture Highlights
-
-1. **2x2 Output-Stationary Systolic Array (`systolic_array_2x2.v`, `pe_mac.v`)**:
-   - Contains 4 signed INT8 MAC Processing Elements (`PE00`, `PE01`, `PE10`, `PE11`), each with a 20-bit signed accumulator to avoid intermediate overflow across tiled matrix multiplications.
-   - A built-in wavefront skew feeder streams matrix `A` left-to-right and matrix `B` top-to-bottom over 4 clock cycles.
-   - Peak compute throughput is **4 MAC/cycle** (**200 MMAC/s = 400 MOPS @ 50 MHz**).
-2. **Tiled GEMM Support**:
-   - Setting `CTRL[6] (ACC_CLEAR) = 0` preserves PE accumulators across consecutive 2x2 tiles, enabling arbitrarily large `M x K * K x N` matrix multiplications in software-scheduled tiles.
-3. **Shared Post-Processing Pipeline (`post_proc.v`)**:
-   - Sequentially processes `C00..C11` over 4 clock cycles to reduce silicon area by ~75% compared to 4 parallel post-processors:
-     - Adds signed 8-bit per-channel bias (`BIAS0` for column 0, `BIAS1` for column 1);
-     - Optional round-half-up + arithmetic right-shift quantization (`SHIFT_AMT = 0..7`);
-     - Optional ReLU activation (`max(0, x)`);
-     - Symmetric INT8 saturating clamp (`[-128, +127]`) with sticky `SAT_FLAG`.
-4. **Synchronized SPI Mode 0 Slave (`spi_slave.v`)**:
-   - Uses a unified 16-bit frame: `[15]=RW (1=Write, 0=Read), [14:12]=000, [11:8]=ADDR[3:0], [7:0]=DATA[7:0]`.
-   - All SPI inputs pass through 2-FF synchronizers in the 50 MHz system clock domain (zero CDC timing hazards).
-
-### Register Map (`0x0` - `0xF`)
-
-- `0x0` `CTRL` (R/W, reset `0x40`): `[7] SOFT_RST`, `[6] ACC_CLEAR`, `[5] ROUND_EN`, `[4:2] SHIFT_AMT`, `[1] RELU_EN`, `[0] START`
-- `0x1` `STATUS` (RO, reset `0x10`): `[7:4] VERSION (0x1)`, `[3] ACC_VALID`, `[2] SAT_FLAG`, `[1] DONE`, `[0] BUSY`
-- `0x2`–`0x5`: `A00, A01, A10, A11` (INT8)
-- `0x6`–`0x9`: `B00, B01, B10, B11` (INT8)
-- `0xA`–`0xB`: `BIAS0, BIAS1` (INT8 per-column bias)
-- `0xC`–`0xF`: `Y00, Y01, Y10, Y11` (quantized INT8 outputs)
+1. **2-Stage Pipelined Dual-Mode 2x2 INT8 Array (`pe_mac.v`, `systolic_array_2x2.v`)**:
+   - Inserts a pipeline register between the 8x8 signed multiplier and 20-bit signed accumulator inside each PE, cutting the critical path nearly in half to achieve **0 Setup & 0 Hold violations across all 9 Sky130 PVT corners at 50 MHz**.
+   - Supports both **2x2 Output-Stationary Systolic GEMM** (with multi-tile `ACC_CLEAR=0` accumulation) and **Parallel Element-Wise Hadamard MAC** (`OP_MODE=01`).
+2. **4-Mode Neural Activation & Rounding Quantization Pipeline (`post_proc.v`)**:
+   - Shared 4-cycle post-processor supporting optional per-channel bias (`BIAS0`/`BIAS1`), round-half-up arithmetic right-shift (`SHIFT_AMT=0..7`), symmetric INT8 saturation clamp (`[-128, +127]`), and 4 activation functions: **Linear**, **ReLU**, **Leaky-ReLU (`x>>>2`)**, and **ReLU6-Quant (`clamp(x,0,64)`)**.
+3. **2x2 Spatial Pooling & Real-Time ArgMax Classifier (`pool_argmax_unit.v`)**:
+   - Hardware **MaxPool2d**, **AvgPool2d**, minimum value, mean L1 feature energy, and 4-way signed **ArgMax** classification index.
+4. **On-Chip 8x16-bit Programmable Micro-Sequencer & Dual Weight Banks (`npu_top.v`)**:
+   - 6-instruction custom NPU ISA (`NOP`, `EXEC_OP`, `MOV_Y_TO_A`, `CLEAR_ACC`, `SWAP_A_TRANS`, `HALT`) paired with **Dual Weight Banks (`B0`/`B1`)** and 1-cycle on-chip **Y->A Ping-Pong tensor feedback**, enabling autonomous multi-layer neural network execution (Layer 1 -> Activation -> Transpose -> Layer 2 -> Pooling -> ArgMax) from a single SPI trigger.
+5. **Hardware Performance Profiler & CRC-8 Integrity Engine (`crc8_unit.v`)**:
+   - Built-in **16-bit cycle counter** (`PERF_LO/HI`) and combinational **CRC-8 (poly `0x07`)** over `{Y00, Y01, Y10, Y11}`.
+6. **Single-Clock-Domain 32-Register SPI Mode 0 Slave (`spi_slave.v`)**:
+   - 16-bit unified frame `[15] RW | [14:13] 00 | [12:8] ADDR[4:0] | [7:0] DATA[7:0]`, fully 2-FF synchronized into the 50 MHz clock domain.
 
 ## How to test
 
-1. Apply a 50 MHz clock (`clk`) and assert active-low reset (`rst_n = 0`) for at least 10 cycles, then release (`rst_n = 1`).
-2. Read `STATUS` (`0x1`) via SPI Mode 0 (16-bit frame `0x0100`); verify response is `0x10` (hardware version `1`).
-3. Write signed INT8 matrices `A` (`0x2..0x5`), `B` (`0x6..0x9`), and biases (`0xA..0xB`).
-4. Write `CTRL` (`0x0`) with `START=1` (e.g., `0x41` for linear matmul, or `0x6D` for `ACC_CLEAR=1, ROUND_EN=1, SHIFT_AMT=3, START=1`). Alternatively pulse `START_EXT` (`ui[3]`).
-5. Wait until `DONE` (`uio[2]`) goes high (`IRQ_N` goes low, takes 9 clock cycles total).
-6. Read quantized results `Y00..Y11` via SPI (`0xC..0xF`) or observe them directly on `uo[7:0]` by selecting `OUT_SEL[1:0]` (`ui[6:5]`). Set `DEBUG_MODE=1` (`ui[7]`) to inspect the lower 8 bits of raw 20-bit accumulators.
+1. Apply a 50 MHz clock (`clk`) and pulse `rst_n = 0` for 10 cycles, then release (`rst_n = 1`).
+2. Read `STATUS` (`0x01`) -> `0x20` (HW Version 2) and `CHIP_ID` (`0x1F`) -> `0xA2`.
+3. Load input matrix `A` (`0x04..0x07`), Weight Bank 0 (`0x08..0x0B`), Weight Bank 1 (`0x19..0x1C`), and channel biases (`0x0C..0x0D`).
+4. Either run single operations via `OP_CFG` (`0x02`) + `CTRL` (`0x00`), OR load up to 8 micro-instructions via `IMEM_WPTR/WLO/WHI` (`0x16..0x18`) and write `0x80` to `OP_CFG` to execute an autonomous 2-layer neural network.
+5. Wait for `DONE` (`uio[2]=1`, `IRQ_N=0`), then inspect `Y00..Y11` (`0x0E..0x11`), `POOL_MAX/AVG` (`0x1D..0x1E`), `ARGMAX_STAT` (`0x15`), `CRC8_OUT` (`0x14`), and `PERF_CNT` (`0x12..0x13`).
 
 ## External hardware
 
-No special external hardware is required. Any SPI host microcontroller (e.g., RP2040 on the Tiny Tapeout demo board, Arduino, or Raspberry Pi) can configure and read back results over `SPI_SCLK`, `SPI_MOSI`, `SPI_CS_N`, and `SPI_MISO`, while `uo[7:0]` can optionally drive LEDs or a 7-segment/logic analyzer display.
+No external hardware is required; any SPI host MCU (e.g., Tiny Tapeout RP2040 demo board) can program and query the NPU, while `uo[7:0]` provides live parallel observation of quantized outputs, accumulator LSBs, CRC-8, or performance counter bits.

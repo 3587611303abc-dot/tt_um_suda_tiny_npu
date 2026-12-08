@@ -15,3 +15,6 @@ sim/*.vvp
 abc.history
 synth/yosys_synth.log
 synth/tt_um_suda_tiny_npu_synth.v
+
+tapeout_artifacts/
+

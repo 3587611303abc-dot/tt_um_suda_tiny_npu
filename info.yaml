@@ -1,19 +1,17 @@
 # Tiny Tapeout project information
 project:
-  title:        "TinyNPU-2x2: 2x2 INT8 Systolic Array Edge AI Accelerator"
+  title:        "TinyNPU-Pro v2.0: Programmable Multi-Op 2x2 INT8 Edge AI NPU SoC"
   author:       "Soochow University IC Engineering Project"
   discord:      ""
-  description:  "2x2 output-stationary INT8 systolic array MAC accelerator with SPI Mode 0 slave, channel bias, rounding shift quantization, ReLU, and tiled GEMM"
+  description:  "Programmable 2x2 pipelined INT8 NPU SoC with 8x16-bit micro-sequencer, dual weight banks, Y->A feedback, GEMM/Hadamard/MaxPool/AvgPool, 4 activations, CRC-8, ArgMax, and perf counter"
   language:     "Verilog"
   clock_hz:     50000000
 
-  # How many tiles your design occupies? A single tile is about 167x108 uM.
-  tiles: "2x2"
+  # 3x2 tiles (~508x225 uM) for v2.0 programmable NPU SoC with clean routing & timing
+  tiles: "3x2"
 
-  # Your top module name must start with "tt_um_".
   top_module:  "tt_um_suda_tiny_npu"
 
-  # List your project's source files here.
   source_files:
     - "project.v"
     - "npu_top.v"
@@ -21,8 +19,9 @@ project:
     - "systolic_array_2x2.v"
     - "pe_mac.v"
     - "post_proc.v"
+    - "pool_argmax_unit.v"
+    - "crc8_unit.v"
 
-# The pinout of your project. Leave unused pins blank. DO NOT delete or add any pins.
 pinout:
   # Inputs
   ui[0]: "SPI_SCLK"

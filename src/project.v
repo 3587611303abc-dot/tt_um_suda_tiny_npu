@@ -2,8 +2,8 @@
  * Copyright (c) 2026 Soochow University IC Engineering Course Project
  * SPDX-License-Identifier: Apache-2.0
  *
- * Top-Level Tiny Tapeout Wrapper: tt_um_suda_tiny_npu
- * Project: TinyNPU-2x2 — 2x2 INT8 Systolic Array Edge AI Accelerator with SPI Interface
+ * Top-Level Tiny Tapeout Wrapper: tt_um_suda_tiny_npu (TinyNPU-Pro v2.0)
+ * Project: Programmable Multi-Op 2x2 INT8 Systolic Array Edge AI NPU SoC
  * Target Process: SkyWater 130nm (sky130A) via Tiny Tapeout / LibreLane
  */
 
@@ -44,11 +44,10 @@ module tt_um_suda_tiny_npu (
         .irq_n       (irq_n)
     );
 
-    // Bidirectional IOs: [4:0] are dedicated outputs; [7:5] are unused inputs
+    // Bidirectional IOs: [4:0] are outputs (MISO, BUSY, DONE, SAT, IRQ_N); [7:5] unused
     assign uio_out = {3'b000, irq_n, sat_flag, done, busy, spi_miso};
     assign uio_oe  = 8'b0001_1111;
 
-    // Tie off unused inputs cleanly to avoid linter warnings
     wire _unused = &{ena, uio_in, 1'b0};
 
 endmodule
